@@ -151,6 +151,8 @@ function handleFileChange(input) {
   const name = file.name.toLowerCase();
 
   if (name.endsWith('.csv')) {
+    // Reset sheet selector to plain text input for CSV
+    _resetSheetSelector();
     // Read just the first line
     const reader = new FileReader();
     reader.onload = function (e) {
@@ -161,8 +163,20 @@ function handleFileChange(input) {
     };
     reader.readAsText(file.slice(0, 4096));
   } else {
-    // For XLSX we can't easily parse client-side without a library;
-    // show a text hint and let the server auto-detect.
+    // For XLSX: upload to /api/imports/sheets to detect worksheets
+    const fd = new FormData();
+    fd.append('file', file);
+    fetch('/api/imports/sheets', { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        const sheets = data.sheets || [];
+        _renderSheetSelector(sheets);
+      })
+      .catch(function () {
+        // Ignore errors — fall back to plain text input
+        _resetSheetSelector();
+      });
+
     rowsContainer.innerHTML =
       '<p class="muted">Column auto-detection works for CSV only. ' +
       'For XLSX files the server will auto-detect common header names, ' +
@@ -170,7 +184,6 @@ function handleFileChange(input) {
       '<textarea id="manual-column-map" rows="4" ' +
       'placeholder=\'{"Source Header": "canonical_field", ...}\'></textarea>';
     section.classList.remove('hidden');
-    // Wire the textarea to update the hidden input
     const ta = document.getElementById('manual-column-map');
     if (ta) {
       ta.addEventListener('input', function () {
@@ -243,6 +256,44 @@ function renderMappingRows(headers, container) {
 }
 
 /**
+ * Reset the sheet selector back to a plain text input.
+ */
+function _resetSheetSelector() {
+  const container = document.getElementById('sheet-selector');
+  if (!container) return;
+  container.innerHTML =
+    '<label>Sheet Name (XLSX only)' +
+    '<input type="text" name="sheet_name" id="sheet-name" ' +
+    'placeholder="Leave blank for first sheet" /></label>';
+}
+
+/**
+ * Render a sheet selector: a <select> if multiple sheets, otherwise plain text.
+ *
+ * @param {string[]} sheets - Worksheet names from the server.
+ */
+function _renderSheetSelector(sheets) {
+  const container = document.getElementById('sheet-selector');
+  if (!container) return;
+  if (sheets.length > 1) {
+    const opts = sheets
+      .map(function (s) {
+        return '<option value="' + escapeHtml(s) + '">' + escapeHtml(s) + '</option>';
+      })
+      .join('');
+    container.innerHTML =
+      '<label>Sheet <select name="sheet_name" id="sheet-name">' +
+      opts +
+      '</select></label>';
+  } else if (sheets.length === 1) {
+    // Single sheet — pre-fill so the server gets it explicitly
+    _resetSheetSelector();
+    const input = document.getElementById('sheet-name');
+    if (input) input.value = sheets[0];
+  }
+}
+
+/**
  * Collect all select values and update the hidden column_map JSON input.
  */
 function updateColumnMapInput() {
@@ -282,4 +333,19 @@ function initFlashMessages() {
 
 document.addEventListener('DOMContentLoaded', function () {
   initFlashMessages();
+});
+
+// Show import errors (e.g. multi-sheet without sheet selected) in the result area.
+document.addEventListener('htmx:responseError', function (evt) {
+  const form = document.getElementById('import-form');
+  if (!form || !form.contains(evt.detail.elt)) return;
+  const result = document.getElementById('import-result');
+  if (!result) return;
+  var msg = 'Import failed.';
+  try {
+    var body = JSON.parse(evt.detail.xhr.responseText);
+    if (body.error && body.error.message) msg = body.error.message;
+    else if (body.detail) msg = body.detail;
+  } catch (_) {}
+  result.innerHTML = '<div class="warning-box">' + escapeHtml(msg) + '</div>';
 });

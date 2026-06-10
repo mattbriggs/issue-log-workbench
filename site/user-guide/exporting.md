@@ -33,12 +33,31 @@ A Markdown document suitable for GitHub, wikis, or review notes. The export cont
 1. Navigate to the **List** page.
 2. Optionally apply filters to narrow down which issues you want to export.
 3. Click the **Export** dropdown button.
-4. Select the desired format.
+4. Select the desired format — **CSV**, **XLSX**, or **Markdown**.
 5. Your browser will download the file.
 
 !!! note
-    Export is intended for the current working set. Use list filters before
-    exporting if you want a narrower slice of issues.
+    Export always reflects the full issue set regardless of any active filters.
+    Use list filters to review what you are about to export, then download.
+
+## Rotating Your Issue Log
+
+A common workflow is to export the current batch, clear the database, and then
+import a new spreadsheet. Use the **Clear All Issues** button on the list page
+to delete every issue in one step. A confirmation prompt appears before anything
+is deleted.
+
+Typical steps:
+
+1. Navigate to the **List** page.
+2. Export the current issues as XLSX (or your preferred format) using the **Export** dropdown.
+3. Verify the downloaded file contains your expected data.
+4. Click **Clear All Issues** and confirm the prompt.
+5. Navigate to **Import** and upload the new spreadsheet.
+
+!!! warning
+    **Clear All Issues** is irreversible. Always export first if you need to
+    keep a copy of the current data.
 
 ## Using the API Directly
 

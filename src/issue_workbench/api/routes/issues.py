@@ -1,7 +1,7 @@
 """FastAPI router for Issue CRUD and lifecycle operations."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from issue_workbench.api.dependencies import get_issue_service
 from issue_workbench.domain.enums import IssueStatus
@@ -81,6 +81,21 @@ def list_issues(
         page=page,
         page_size=page_size,
     )
+
+
+@router.delete("/", status_code=status.HTTP_204_NO_CONTENT)
+def clear_all_issues(
+    response: Response,
+    service: IssueService = Depends(get_issue_service),
+) -> None:
+    """Delete every issue and all its child records.
+
+    Args:
+        response: FastAPI response object (used to set HX-Redirect header).
+        service: Injected IssueService.
+    """
+    service.clear_all_issues()
+    response.headers["HX-Redirect"] = "/"
 
 
 @router.post("/", response_model=IssueRead, status_code=status.HTTP_201_CREATED)

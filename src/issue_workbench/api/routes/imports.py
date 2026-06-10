@@ -9,9 +9,41 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 
 from issue_workbench.api.dependencies import get_import_service
 from issue_workbench.domain.schemas import ImportOptions, ImportResult
-from issue_workbench.services.import_service import ImportService
+from issue_workbench.services.import_service import ImportService, XLSXParser
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
+
+
+@router.post("/sheets")
+async def list_xlsx_sheets(file: UploadFile) -> dict:
+    """Return the worksheet names from an uploaded XLSX file.
+
+    Args:
+        file: The uploaded XLSX file.
+
+    Returns:
+        Dict with a 'sheets' key listing worksheet names in order.
+
+    Raises:
+        HTTPException: 400 if the file is not a valid XLSX/XLS.
+    """
+    filename = file.filename or ""
+    if not filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Only XLSX/XLS files have worksheets.")
+
+    suffix = Path(filename).suffix
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(await file.read())
+        tmp_path = Path(tmp.name)
+
+    try:
+        sheets = XLSXParser.list_sheets(tmp_path)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not read XLSX: {exc}")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    return {"sheets": sheets}
 
 
 @router.post("/", response_model=ImportResult)

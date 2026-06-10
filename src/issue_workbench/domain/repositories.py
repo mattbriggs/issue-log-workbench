@@ -94,6 +94,14 @@ class AbstractIssueRepository(AbstractRepository[Issue]):
             Issues that contain the query string in any searchable field.
         """
 
+    @abstractmethod
+    def delete_all(self) -> int:
+        """Delete every Issue and its child records.
+
+        Returns:
+            The number of issues deleted.
+        """
+
 
 class AbstractLinkRepository(AbstractRepository[Link]):
     """Repository interface for Link entities."""

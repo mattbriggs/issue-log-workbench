@@ -147,7 +147,13 @@ class XLSXParser(SpreadsheetParser):
                 )
             ws = wb[sheet]
         else:
-            ws = wb.active
+            if len(wb.sheetnames) > 1:
+                raise ValueError(
+                    f"{path.name} has {len(wb.sheetnames)} worksheets "
+                    f"({', '.join(repr(s) for s in wb.sheetnames)}). "
+                    f"Specify which sheet to import."
+                )
+            ws = wb.worksheets[0]
 
         rows_raw = list(ws.iter_rows(values_only=True))
         wb.close()
@@ -166,6 +172,22 @@ class XLSXParser(SpreadsheetParser):
 
         logger.debug("XLSX parsed: %d headers, %d rows", len(headers), len(rows))
         return headers, rows
+
+
+    @staticmethod
+    def list_sheets(path: Path) -> list[str]:
+        """Return the worksheet names in an XLSX file without reading row data.
+
+        Args:
+            path: Path to the XLSX file.
+
+        Returns:
+            Ordered list of worksheet names.
+        """
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        names = list(wb.sheetnames)
+        wb.close()
+        return names
 
 
 class ParserFactory:

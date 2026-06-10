@@ -6,11 +6,12 @@
 
 | Feature | Description |
 |---|---|
-| Import | Load CSV or XLSX files; auto-detect or manually map columns to Issue fields |
+| Import | Load CSV or XLSX files; multi-sheet workbooks show an automatic sheet selector; auto-detect or manually map columns |
 | List view | Sortable, filterable table with badge indicators for notes, attachments, and actions |
 | Detail form | Edit all fields, add Markdown notes, manage links, decisions, next actions, and file attachments |
 | Dashboard | Summary statistics by status, category, and type; recently updated issues feed |
-| Export | Download as CSV, XLSX, or Markdown report |
+| Export | Download as CSV, XLSX, or Markdown report via a native dropdown on the list page |
+| Clear All | Delete the entire issue set in one step (with confirmation) — useful when rotating to a new batch |
 | Lifecycle | Enforce valid status transitions: Imported → Triaged → In Review → Resolved → Closed |
 
 ## Quick Navigation

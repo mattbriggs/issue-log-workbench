@@ -161,6 +161,18 @@ class SQLAlchemyIssueRepository(AbstractIssueRepository):
         self.db.commit()
         return True
 
+    def delete_all(self) -> int:
+        """Delete every Issue (cascades to all child records).
+
+        Returns:
+            The number of issues deleted.
+        """
+        count: int = self.db.query(Issue).count()
+        self.db.query(Issue).delete(synchronize_session=False)
+        self.db.commit()
+        logger.info("Deleted all %d issues", count)
+        return count
+
 
 class SQLAlchemyLinkRepository(AbstractLinkRepository):
     """SQLAlchemy-backed implementation of AbstractLinkRepository.

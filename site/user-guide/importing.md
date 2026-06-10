@@ -7,7 +7,7 @@ Issue Log Workbench imports spreadsheet rows as issue records.
 | Format | Extension | Notes |
 |---|---|---|
 | CSV | `.csv` | UTF-8 or UTF-8-BOM encoded; comma-delimited |
-| Excel | `.xlsx` | Multi-sheet workbooks supported; optionally specify a sheet name |
+| Excel | `.xlsx` | Single-sheet workbooks import automatically; multi-sheet workbooks require selecting a sheet (the UI does this for you) |
 
 The first row must be a header row. Each subsequent row becomes one Issue object.
 
@@ -64,16 +64,21 @@ Common spreadsheet values are normalised automatically:
 
 1. Navigate to **Import** in the top navigation bar.
 2. Click **Choose file** and select your CSV or XLSX file.
-3. For XLSX files, optionally enter the **Sheet Name**.
+3. **For XLSX files with multiple worksheets**, a **Sheet** dropdown appears automatically — select the sheet you want to import. Single-sheet workbooks skip this step.
 4. For CSV files, the column mapping section appears automatically with your detected headers.
    - Columns that match a known alias are pre-mapped.
    - Use the dropdowns to map unrecognised columns to the correct field.
    - Select `— Skip —` to ignore a column.
-5. For XLSX files, the server still auto-detects common header names, but the browser-side mapping helper is more limited than it is for CSV.
-   - If needed, enter a manual JSON mapping in the provided text area.
+5. For XLSX files, the server auto-detects common header names. If your columns use non-standard names:
+   - Enter a manual JSON mapping in the provided text area.
    - Example: `{"Issue Name":"title","Sev":"priority"}`
 6. Click **Import**.
 7. Review the result summary for created rows, skipped rows, warnings, and validation issues.
+
+!!! warning "Multi-sheet XLSX files"
+    If you upload an XLSX file with more than one worksheet and no sheet is selected,
+    the import is rejected with a list of available sheet names. Select one from the
+    dropdown and try again.
 
 ## Using the API Directly
 
@@ -82,10 +87,15 @@ Common spreadsheet values are normalised automatically:
 curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F "file=@/path/to/issues.csv"
 
-# Import a specific sheet from an XLSX file
+# Import a specific sheet from a multi-sheet XLSX file (sheet_name is required)
 curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F "file=@/path/to/issues.xlsx" \
-  -F "sheet_name=Sheet2"
+  -F "sheet_name=Issues"
+
+# List the worksheets in an XLSX file before importing
+curl -X POST http://127.0.0.1:8000/api/imports/sheets \
+  -F "file=@/path/to/issues.xlsx"
+# → {"sheets": ["Summary", "Issues", "Archive"]}
 
 # Provide a custom column map as JSON
 curl -X POST http://127.0.0.1:8000/api/imports/ \

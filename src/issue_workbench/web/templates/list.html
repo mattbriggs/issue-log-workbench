@@ -8,14 +8,19 @@
     <h1>Issues</h1>
     <div class="list-actions">
       <a href="/issues/new" role="button" class="primary">+ New Issue</a>
-      <div class="dropdown">
-        <button class="outline secondary">Export &#9662;</button>
-        <ul>
+      <details class="dropdown">
+        <summary role="button" class="outline secondary">Export</summary>
+        <ul dir="rtl">
           <li><a href="/api/exports/?format=csv">CSV</a></li>
           <li><a href="/api/exports/?format=xlsx">XLSX</a></li>
           <li><a href="/api/exports/?format=markdown">Markdown</a></li>
         </ul>
-      </div>
+      </details>
+      <button
+        class="outline btn-danger"
+        hx-delete="/api/issues/"
+        hx-confirm="Delete ALL issues? This cannot be undone."
+      >Clear All Issues</button>
     </div>
   </div>
 

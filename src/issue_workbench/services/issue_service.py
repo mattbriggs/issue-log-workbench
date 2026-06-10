@@ -133,6 +133,15 @@ class IssueService:
         logger.info("Updating Issue id=%s fields=%s", id, list(update_data.keys()))
         return self.issue_repo.save(issue)
 
+    def clear_all_issues(self) -> int:
+        """Delete every issue from the database.
+
+        Returns:
+            The number of issues deleted.
+        """
+        logger.info("Clearing all issues")
+        return self.issue_repo.delete_all()
+
     def delete_issue(self, id: int) -> bool:
         """Delete an Issue and all its child records.
 
