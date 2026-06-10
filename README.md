@@ -1,6 +1,13 @@
 # Issue Log Workbench
 
+![Version](https://img.shields.io/badge/version-0.1.0-informational)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-526CFE)
+
 Issue Log Workbench is a local-first, single-user web application for turning spreadsheet issue logs into structured issue objects backed by SQLite. It is designed for recurring review, triage, and investigation workflows where a flat spreadsheet stops being a good working surface.
+
+![Issue Log Workbench](design/issue-log-workbench-200.png)
 
 ## What It Does
 
