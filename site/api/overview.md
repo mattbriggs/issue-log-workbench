@@ -4,8 +4,8 @@
 
 Issue Log Workbench exposes a REST API under the `/api/` prefix. The API is consumed by:
 
-- The HTMX-powered web UI for partial page updates.
-- Direct `curl` / `httpx` calls for scripting or integration.
+- The web UI for import, list, detail, dashboard, and export actions
+- Direct `curl` or script-based usage
 
 ## Base URL
 
@@ -21,24 +21,25 @@ None. The server binds to `127.0.0.1` by default and is not intended to be expos
 
 | Direction | Content-Type |
 |---|---|
-| Request bodies | `application/json` or `multipart/form-data` (file uploads) |
-| Responses | `application/json` (data), `text/csv`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, or `text/markdown` (exports) |
+| Request bodies | `application/json` or `multipart/form-data` |
+| Responses | `application/json`, `text/csv`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, or `text/markdown` |
 
 ## Error Format
 
-All error responses return JSON with a `detail` field:
+Most error responses return JSON with a `detail` field:
 
 ```json
 {"detail": "Issue 42 not found."}
 ```
 
 HTTP status codes follow standard conventions:
+
 - `200 OK` — success
 - `201 Created` — new resource created
 - `204 No Content` — successful delete
-- `400 Bad Request` — invalid input (e.g. illegal status transition)
+- `400 Bad Request` — invalid input
 - `404 Not Found` — resource does not exist
-- `422 Unprocessable Entity` — request body validation failure
+- `422 Unprocessable Entity` — request validation failure
 
 ## Endpoints
 
@@ -67,11 +68,12 @@ HTTP status codes follow standard conventions:
 | `POST` | `/api/imports/` | Upload and import a CSV or XLSX file |
 
 **Request**: `multipart/form-data` with fields:
-- `file` — the upload file (required)
-- `sheet_name` — worksheet name for XLSX (optional)
-- `column_map` — JSON-encoded dict mapping source headers to canonical fields (optional)
 
-**Response**: `ImportResult` — `{ created_count, skipped_count, warnings }`
+- `file` — upload file
+- `sheet_name` — worksheet name for XLSX
+- `column_map` — JSON-encoded dict mapping source headers to canonical fields
+
+**Response**: `ImportResult` — `{ created_count, skipped_count, warnings, row_errors, preview }`
 
 ### Dashboard
 
@@ -88,11 +90,10 @@ HTTP status codes follow standard conventions:
 | `GET` | `/api/exports/` | Export issues as a downloadable file |
 
 **Query parameters**:
-- `format` — `csv`, `xlsx`, or `markdown` (required)
-- `status` — filter by status (optional)
-- `category` — filter by category (optional)
 
-**Response**: File attachment (`Content-Disposition: attachment; filename=issues_export.*`)
+- `format` — `csv`, `xlsx`, or `markdown`
+- `status` — filter by status
+- `category` — filter by category
 
 ### Attachments
 
@@ -104,9 +105,9 @@ HTTP status codes follow standard conventions:
 
 ## Interactive Docs
 
-FastAPI generates automatic interactive API documentation at:
+FastAPI generates interactive API documentation at:
 
 - **Swagger UI**: http://127.0.0.1:8000/docs
 - **ReDoc**: http://127.0.0.1:8000/redoc
 
-These are the most reliable reference for exact request/response schemas.
+Use those pages as the most exact reference for request and response schemas.

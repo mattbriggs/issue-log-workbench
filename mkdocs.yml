@@ -1,7 +1,9 @@
 site_name: Issue Log Workbench
 site_description: Local-first issue workflow workbench backed by SQLite
 site_author: Matt Briggs
-docs_dir: docs
+docs_dir: site
+site_dir: docs
+
 theme:
   name: material
   palette:
@@ -38,6 +40,6 @@ nav:
     - Quick Start: user-guide/quickstart.md
     - Importing Data: user-guide/importing.md
     - Exporting Data: user-guide/exporting.md
+    - Launching as a macOS App: user-guide/macos-automator.md
   - API Reference:
     - Overview: api/overview.md
-

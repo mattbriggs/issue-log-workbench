@@ -1,16 +1,20 @@
 # Importing Data
 
-Issue Log Workbench can import issues from CSV or XLSX spreadsheets.
+Issue Log Workbench imports spreadsheet rows as issue records.
 
 ## File Requirements
 
 | Format | Extension | Notes |
 |---|---|---|
 | CSV | `.csv` | UTF-8 or UTF-8-BOM encoded; comma-delimited |
-| Excel | `.xlsx` | Multi-sheet workbooks supported (specify sheet name) |
-| Legacy Excel | `.xls` | Treated as XLSX via openpyxl |
+| Excel | `.xlsx` | Multi-sheet workbooks supported; optionally specify a sheet name |
 
 The first row must be a header row. Each subsequent row becomes one Issue object.
+
+!!! note
+    If you have an older binary Excel workbook in `.xls` format, resave it as
+    `.xlsx` before importing. The current import path is designed around modern
+    Open XML workbooks.
 
 ## Column Name Conventions
 
@@ -60,13 +64,16 @@ Common spreadsheet values are normalised automatically:
 
 1. Navigate to **Import** in the top navigation bar.
 2. Click **Choose file** and select your CSV or XLSX file.
-3. For XLSX files, optionally enter the **Sheet Name** (leave blank for the first sheet).
+3. For XLSX files, optionally enter the **Sheet Name**.
 4. For CSV files, the column mapping section appears automatically with your detected headers.
    - Columns that match a known alias are pre-mapped.
    - Use the dropdowns to map unrecognised columns to the correct field.
    - Select `— Skip —` to ignore a column.
-5. Click **Import**.
-6. The result summary shows how many issues were created, how many rows were skipped, and any warnings (e.g. possible duplicates).
+5. For XLSX files, the server still auto-detects common header names, but the browser-side mapping helper is more limited than it is for CSV.
+   - If needed, enter a manual JSON mapping in the provided text area.
+   - Example: `{"Issue Name":"title","Sev":"priority"}`
+6. Click **Import**.
+7. Review the result summary for created rows, skipped rows, warnings, and validation issues.
 
 ## Using the API Directly
 
@@ -86,15 +93,23 @@ curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F 'column_map={"Issue Name":"title","Sev":"priority"}'
 ```
 
+The import response includes:
+
+- `created_count`
+- `skipped_count`
+- `warnings`
+- `row_errors`
+- `preview`
+
 ## Duplicate Detection
 
-If an imported row has a title that already exists in the database (case-insensitive), a warning is added to the result but the row is still imported. You can review and merge duplicates manually on the detail page.
+If an imported row has a title that already exists in the database, a warning is added to the result but the row is still imported. You can review duplicates manually after import.
 
 ## Skipped Rows
 
 Rows are skipped if:
 
-- All cells are empty or contain only whitespace.
-- No title value can be found after column mapping.
+- All cells are empty or contain only whitespace
+- No title value can be found after column mapping
 
-The count of skipped rows and the reason are reported in the import result.
+The import result reports the skipped count and any row-level validation details that were captured.

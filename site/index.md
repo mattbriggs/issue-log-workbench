@@ -18,6 +18,7 @@
 - **[Quick Start](user-guide/quickstart.md)** — get the app running in under 5 minutes
 - **[Importing Data](user-guide/importing.md)** — how to import a spreadsheet
 - **[Exporting Data](user-guide/exporting.md)** — export formats and options
+- **[Launching as a macOS App](user-guide/macos-automator.md)** — wrap the local server in an Automator app
 - **[Design](design.md)** — architecture and design decisions
 - **[API Reference](api/overview.md)** — REST API endpoint reference
 
@@ -27,3 +28,12 @@
 - **Single-user**: designed for one analyst working through a batch of issues
 - **Minimal dependencies**: runs with a simple `pip install` and a single CLI command
 - **Hackable**: clean layered architecture (Domain → Services → API → Web) makes it easy to extend
+
+## Documentation Layout
+
+This repository uses the following MkDocs layout:
+
+- `site/` contains the Markdown source content
+- `docs/` contains the generated static site for GitHub Pages
+
+Run `mkdocs build --clean` whenever you want to refresh the published output.

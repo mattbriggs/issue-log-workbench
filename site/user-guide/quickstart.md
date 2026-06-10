@@ -1,6 +1,6 @@
 # Quick Start
 
-Get Issue Log Workbench running on your machine in under 5 minutes.
+Get Issue Log Workbench running locally in a few minutes.
 
 ## Prerequisites
 
@@ -13,9 +13,11 @@ Get Issue Log Workbench running on your machine in under 5 minutes.
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-org/issue-log-workbench.git
+git clone https://github.com/mattbriggs/issue-log-workbench.git
 cd issue-log-workbench
 ```
+
+If you already have a local checkout, just `cd` into it and continue.
 
 ### 2. Create a virtual environment
 
@@ -49,7 +51,7 @@ Activate it:
 pip install -e ".[dev]"
 ```
 
-This installs the workbench in editable mode along with all development dependencies (pytest, ruff, mkdocs, etc.).
+This installs the workbench in editable mode along with development tools such as pytest, ruff, and MkDocs.
 
 ### 4. Initialise the database
 
@@ -57,7 +59,7 @@ This installs the workbench in editable mode along with all development dependen
 workbench init-db
 ```
 
-This creates `~/.issue_workbench/workbench.db` and `~/.issue_workbench/attachments/`.
+This creates the local data directory, SQLite database, and attachments folder under `~/.issue_workbench/` by default.
 
 ### 5. Start the server
 
@@ -76,13 +78,23 @@ INFO:     Uvicorn running on http://127.0.0.1:8000
 
 Open **http://127.0.0.1:8000** in your browser. You will see the empty issue list.
 
+## Optional Database Commands
+
+```bash
+workbench db status
+workbench db upgrade
+workbench db backup
+```
+
+Use these when you want to inspect migration state, apply pending migrations, or back up your local database.
+
 ## Common CLI Options
 
 ```bash
 workbench serve --port 9000          # use a different port
 workbench serve --reload             # auto-reload on code changes
 workbench serve --host 0.0.0.0       # listen on all interfaces (caution!)
-workbench init-db                    # re-run to apply schema changes
+workbench init-db                    # re-run local setup
 ```
 
 ## Configuration via Environment Variables
@@ -99,3 +111,4 @@ WORKBENCH_DATA_DIR=/tmp/my_workbench
 
 - [Import a spreadsheet](importing.md) to populate the database
 - [Export issues](exporting.md) as CSV, XLSX, or Markdown
+- [Launch the workbench from Automator](macos-automator.md) if you want a double-clickable macOS app wrapper
