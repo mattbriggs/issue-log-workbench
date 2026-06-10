@@ -9,71 +9,45 @@ Issue Log Workbench imports spreadsheet rows as issue records.
 | CSV | `.csv` | UTF-8 or UTF-8-BOM encoded; comma-delimited |
 | Excel | `.xlsx` | Single-sheet workbooks import automatically; multi-sheet workbooks require selecting a sheet (the UI does this for you) |
 
-The first row must be a header row. Each subsequent row becomes one Issue object.
+The first row must be a header row. Each subsequent row becomes one Issue object. No specific column names are required.
 
 !!! note
     If you have an older binary Excel workbook in `.xls` format, resave it as
     `.xlsx` before importing. The current import path is designed around modern
     Open XML workbooks.
 
-## Column Name Conventions
+## Dynamic Column Creation
 
-The importer recognises common column header variants automatically:
+The workbench uses a fully dynamic schema. When you import a spreadsheet:
 
-| Canonical Field | Auto-detected aliases |
-|---|---|
-| `title` | name, issue, subject |
-| `category` | category |
-| `issue_type` | type, issue type, issuetype |
-| `status` | status, state |
-| `priority` | priority, severity |
-| `description` | description, desc, detail |
-| `example` | example |
-| `comment` | comment, comments |
-| `markdown_notes` | notes, note, markdown_notes |
+1. **Each column header becomes a registered Column** in the database. No predefined field names are required.
+2. **Each cell value is stored as a key-value pair** linked to its issue and column.
+3. **Importing a second worksheet** (from the same or a different workbook) that shares column names will add new rows to the existing columns. Column names that do not exist yet are added to the registry, and previous issues will have blank values for those new columns.
 
-Column names are matched case-insensitively and leading/trailing spaces are stripped.
+Column names are matched exactly (case-sensitive). Leading and trailing spaces are stripped.
 
-## Status and Priority Normalisation
+## Column Type Auto-Detection
 
-Common spreadsheet values are normalised automatically:
+The importer infers the display type for each column from its name:
 
-### Status
+| Type | Detected when the column name contains… | Rendered as |
+|---|---|---|
+| `markdown` | note, notes, description, desc, detail, details, comment, comments, body, content, text, markdown, summary | Multi-line textarea with Markdown preview |
+| `image` | screenshot, image, photo, picture, img, thumbnail, graphic, figure, illustration | URL input (image placeholder) |
+| `text` | *(all other columns)* | Single-line text input |
 
-| Spreadsheet value | Normalised to |
-|---|---|
-| open, new | imported |
-| triaged | triaged |
-| review, in_review | in_review |
-| done, complete, completed, fixed | resolved |
-| closed, wontfix | closed |
-| (anything else) | imported |
+Detection uses word-splitting on spaces, underscores, slashes, and hyphens, so a column named `Bug_Description` is detected as `markdown`, and `App Screenshot` is detected as `image`.
 
-### Priority
-
-| Spreadsheet value | Normalised to |
-|---|---|
-| critical, blocker, urgent | critical |
-| high, major, p1 | high |
-| medium, p2 | medium |
-| low, minor, trivial, p3 | low |
-| p0 | critical |
-| (anything else) | unknown |
+You can review and change a column's type after import by editing the column registry directly in the database.
 
 ## Using the Import UI
 
 1. Navigate to **Import** in the top navigation bar.
 2. Click **Choose file** and select your CSV or XLSX file.
 3. **For XLSX files with multiple worksheets**, a **Sheet** dropdown appears automatically — select the sheet you want to import. Single-sheet workbooks skip this step.
-4. For CSV files, the column mapping section appears automatically with your detected headers.
-   - Columns that match a known alias are pre-mapped.
-   - Use the dropdowns to map unrecognised columns to the correct field.
-   - Select `— Skip —` to ignore a column.
-5. For XLSX files, the server auto-detects common header names. If your columns use non-standard names:
-   - Enter a manual JSON mapping in the provided text area.
-   - Example: `{"Issue Name":"title","Sev":"priority"}`
-6. Click **Import**.
-7. Review the result summary for created rows, skipped rows, warnings, and validation issues.
+4. Optionally provide a **column map** as a JSON object to rename source headers before they are registered. For example, `{"Issue Name":"Title","Sev":"Priority"}` will register columns named `Title` and `Priority` instead of the raw header names.
+5. Click **Import**.
+6. Review the result summary for created rows, skipped rows, warnings, and any row-level errors.
 
 !!! warning "Multi-sheet XLSX files"
     If you upload an XLSX file with more than one worksheet and no sheet is selected,
@@ -87,7 +61,7 @@ Common spreadsheet values are normalised automatically:
 curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F "file=@/path/to/issues.csv"
 
-# Import a specific sheet from a multi-sheet XLSX file (sheet_name is required)
+# Import a specific sheet from a multi-sheet XLSX file
 curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F "file=@/path/to/issues.xlsx" \
   -F "sheet_name=Issues"
@@ -97,10 +71,10 @@ curl -X POST http://127.0.0.1:8000/api/imports/sheets \
   -F "file=@/path/to/issues.xlsx"
 # → {"sheets": ["Summary", "Issues", "Archive"]}
 
-# Provide a custom column map as JSON
+# Rename columns on the way in
 curl -X POST http://127.0.0.1:8000/api/imports/ \
   -F "file=@/path/to/issues.csv" \
-  -F 'column_map={"Issue Name":"title","Sev":"priority"}'
+  -F 'column_map={"Issue Name":"Title","Sev":"Priority"}'
 ```
 
 The import response includes:
@@ -111,15 +85,6 @@ The import response includes:
 - `row_errors`
 - `preview`
 
-## Duplicate Detection
-
-If an imported row has a title that already exists in the database, a warning is added to the result but the row is still imported. You can review duplicates manually after import.
-
 ## Skipped Rows
 
-Rows are skipped if:
-
-- All cells are empty or contain only whitespace
-- No title value can be found after column mapping
-
-The import result reports the skipped count and any row-level validation details that were captured.
+A row is skipped if all of its cells are empty or contain only whitespace. The import result reports the total skipped count.

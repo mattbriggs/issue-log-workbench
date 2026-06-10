@@ -1,6 +1,6 @@
 # Issue Log Workbench
 
-![Version](https://img.shields.io/badge/version-0.1.0-informational)
+![Version](https://img.shields.io/badge/version-0.2.0-informational)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-526CFE)
@@ -11,10 +11,11 @@ Issue Log Workbench is a local-first, single-user web application for turning sp
 
 ## What It Does
 
-- Import issue data from CSV and XLSX spreadsheets
-- Normalize each row into a structured issue record
+- Import issue data from CSV and XLSX spreadsheets — any column layout, no predefined fields
+- Register columns dynamically from spreadsheet headers; re-import adds new columns without losing existing data
 - Review work in list, detail, and dashboard views
-- Add Markdown notes, links, decisions, actions, and attachments
+- Column types (plain text, Markdown preview, image) are auto-detected from header names
+- Add links, decisions, actions, and file attachments to any issue
 - Export the working set as CSV, XLSX, or Markdown
 - Run entirely on your own machine with a local SQLite database
 

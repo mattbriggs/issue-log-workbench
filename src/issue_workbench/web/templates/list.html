@@ -24,140 +24,103 @@
     </div>
   </div>
 
-  <!-- Filter bar -->
-  <form
-    id="filter-form"
-    hx-get="/api/issues/"
-    hx-target="#issues-table-body"
-    hx-trigger="change, submit"
-    hx-swap="innerHTML"
-    hx-include="#filter-form"
-    class="filter-bar"
-  >
+  <!-- Search / filter bar -->
+  <form method="get" action="/" class="filter-bar">
     <div class="filter-row">
-      <label>
-        Status
-        <select name="status">
-          <option value="">All statuses</option>
-          <option value="imported" {% if filters.status == 'imported' %}selected{% endif %}>Imported</option>
-          <option value="triaged" {% if filters.status == 'triaged' %}selected{% endif %}>Triaged</option>
-          <option value="in_review" {% if filters.status == 'in_review' %}selected{% endif %}>In Review</option>
-          <option value="blocked" {% if filters.status == 'blocked' %}selected{% endif %}>Blocked</option>
-          <option value="resolved" {% if filters.status == 'resolved' %}selected{% endif %}>Resolved</option>
-          <option value="closed" {% if filters.status == 'closed' %}selected{% endif %}>Closed</option>
-          <option value="reopened" {% if filters.status == 'reopened' %}selected{% endif %}>Reopened</option>
-        </select>
-      </label>
-
-      <label>
-        Category
-        <input
-          type="text"
-          name="category"
-          placeholder="Filter by category"
-          value="{{ filters.category or '' }}"
-        />
-      </label>
-
-      <label>
-        Priority
-        <select name="priority">
-          <option value="">All priorities</option>
-          <option value="critical">Critical</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-          <option value="unknown">Unknown</option>
-        </select>
-      </label>
-
-      <label>
-        Type
-        <select name="issue_type">
-          <option value="">All types</option>
-          <option value="bug">Bug</option>
-          <option value="question">Question</option>
-          <option value="blocker">Blocker</option>
-          <option value="improvement">Improvement</option>
-          <option value="task">Task</option>
-          <option value="other">Other</option>
-        </select>
-      </label>
-
       <label>
         Search
         <input
           type="search"
           name="search"
-          placeholder="Search title / description"
+          placeholder="Search all fields&hellip;"
           value="{{ filters.search or '' }}"
-          hx-trigger="keyup changed delay:300ms"
         />
       </label>
+
+      {% if columns %}
+      <label>
+        Filter column
+        <select name="filter_col" id="filter-col-select" onchange="this.form.submit()">
+          <option value="">Any column</option>
+          {% for col in columns %}
+          <option value="{{ col.name }}" {% if filters.filter_col == col.name %}selected{% endif %}>
+            {{ col.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if filters.filter_col %}
+      <label>
+        Value
+        <input
+          type="text"
+          name="filter_val"
+          placeholder="Filter value&hellip;"
+          value="{{ filters.filter_val or '' }}"
+        />
+      </label>
+      {% endif %}
+      {% endif %}
+
+      <button type="submit" class="outline secondary">Filter</button>
+      {% if filters.search or filters.filter_col %}
+      <a href="/" role="button" class="outline secondary">Clear</a>
+      {% endif %}
     </div>
   </form>
 
-  <!-- Issues table -->
+  <!-- Dynamic issues table -->
   <figure>
     <table class="issues-table">
       <thead>
         <tr>
           <th>
-            <a href="?sort_by=id&sort_dir={% if sort_by == 'id' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
-              ID {% if sort_by == 'id' %}{{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
+            <a href="?sort_by=id&sort_dir={% if sort_by == 'id' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}{% if filters.search %}&search={{ filters.search }}{% endif %}">
+              ID{% if sort_by == 'id' %} {{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
             </a>
           </th>
+          {% for col in columns %}
+          <th>{{ col.name }}</th>
+          {% endfor %}
           <th>
-            <a href="?sort_by=title&sort_dir={% if sort_by == 'title' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
-              Title {% if sort_by == 'title' %}{{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
+            <a href="?sort_by=updated_at&sort_dir={% if sort_by == 'updated_at' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}{% if filters.search %}&search={{ filters.search }}{% endif %}">
+              Updated{% if sort_by == 'updated_at' %} {{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
             </a>
           </th>
-          <th>Category</th>
-          <th>
-            <a href="?sort_by=status&sort_dir={% if sort_by == 'status' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
-              Status {% if sort_by == 'status' %}{{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
-            </a>
-          </th>
-          <th>Priority</th>
-          <th>Type</th>
-          <th>Indicators</th>
-          <th>
-            <a href="?sort_by=updated_at&sort_dir={% if sort_by == 'updated_at' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
-              Updated {% if sort_by == 'updated_at' %}{{ '&#9650;' if sort_dir == 'asc' else '&#9660;' }}{% endif %}
-            </a>
-          </th>
+          <th>Info</th>
         </tr>
       </thead>
-      <tbody id="issues-table-body">
+      <tbody>
         {% for issue in issues %}
         <tr>
-          <td>{{ issue.id }}</td>
-          <td><a href="/issues/{{ issue.id }}">{{ issue.title }}</a></td>
-          <td>{{ issue.category or '' }}</td>
-          <td>
-            <span class="badge status-{{ issue.status }}">{{ issue.status.replace('_', ' ').title() }}</span>
-          </td>
-          <td>
-            <span class="badge priority-{{ issue.priority }}">{{ issue.priority.title() }}</span>
-          </td>
-          <td>{{ issue.issue_type.replace('_', ' ').title() }}</td>
-          <td class="indicators">
-            {% if issue.markdown_notes %}
-            <span class="indicator" title="Has notes">&#128221;</span>
+          <td><a href="/issues/{{ issue.id }}">#{{ issue.id }}</a></td>
+          {% set vals = issue.values %}
+          {% for col in columns %}
+          <td class="col-type-{{ col.col_type }}">
+            {% set cell = vals.get(col.name, '') %}
+            {% if col.col_type == 'image' and cell %}
+            <span class="indicator" title="{{ cell }}">&#128247;</span>
+            {% else %}
+            {{ cell | truncate(80, True) }}
             {% endif %}
+          </td>
+          {% endfor %}
+          <td class="nowrap">{{ issue.updated_at.strftime('%Y-%m-%d') if issue.updated_at else '' }}</td>
+          <td class="indicators">
             {% if issue.attachments %}
-            <span class="indicator" title="{{ issue.attachments|length }} attachment(s)">&#128206;</span>
+            <span class="indicator" title="{{ issue.attachments | length }} attachment(s)">&#128206;</span>
             {% endif %}
             {% set open_actions = issue.action_items | selectattr('status', 'in', ['open', 'in_progress']) | list %}
             {% if open_actions %}
-            <span class="indicator" title="{{ open_actions|length }} open action(s)">&#9873;</span>
+            <span class="indicator" title="{{ open_actions | length }} open action(s)">&#9873;</span>
             {% endif %}
           </td>
-          <td>{{ issue.updated_at.strftime('%Y-%m-%d %H:%M') if issue.updated_at else '' }}</td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="no-results">No issues found. <a href="/import">Import a spreadsheet</a> to get started.</td>
+          <td colspan="{{ columns | length + 3 }}" class="no-results">
+            No issues found. <a href="/import">Import a spreadsheet</a> to get started.
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -168,14 +131,14 @@
   {% if total > page_size %}
   <nav class="pagination" aria-label="Pagination">
     {% if page > 1 %}
-    <a href="?page={{ page - 1 }}&page_size={{ page_size }}" role="button" class="outline secondary">&laquo; Previous</a>
+    <a href="?page={{ page - 1 }}&page_size={{ page_size }}{% if filters.search %}&search={{ filters.search }}{% endif %}" role="button" class="outline secondary">&laquo; Previous</a>
     {% endif %}
     <span class="pagination-info">
       Page {{ page }} of {{ (total // page_size) + (1 if total % page_size else 0) }}
       ({{ total }} total)
     </span>
     {% if page * page_size < total %}
-    <a href="?page={{ page + 1 }}&page_size={{ page_size }}" role="button" class="outline secondary">Next &raquo;</a>
+    <a href="?page={{ page + 1 }}&page_size={{ page_size }}{% if filters.search %}&search={{ filters.search }}{% endif %}" role="button" class="outline secondary">Next &raquo;</a>
     {% endif %}
   </nav>
   {% else %}

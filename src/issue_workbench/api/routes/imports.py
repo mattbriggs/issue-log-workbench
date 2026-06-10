@@ -5,7 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
 from issue_workbench.api.dependencies import get_import_service
 from issue_workbench.domain.schemas import ImportOptions, ImportResult
@@ -16,17 +16,6 @@ router = APIRouter(prefix="/api/imports", tags=["imports"])
 
 @router.post("/sheets")
 async def list_xlsx_sheets(file: UploadFile) -> dict:
-    """Return the worksheet names from an uploaded XLSX file.
-
-    Args:
-        file: The uploaded XLSX file.
-
-    Returns:
-        Dict with a 'sheets' key listing worksheet names in order.
-
-    Raises:
-        HTTPException: 400 if the file is not a valid XLSX/XLS.
-    """
     filename = file.filename or ""
     if not filename.lower().endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Only XLSX/XLS files have worksheets.")
@@ -49,31 +38,10 @@ async def list_xlsx_sheets(file: UploadFile) -> dict:
 @router.post("/", response_model=ImportResult)
 async def import_file(
     file: UploadFile,
-    column_map: str = "",
-    sheet_name: str = "",
+    column_map: str = Form(""),
+    sheet_name: str = Form(""),
     service: ImportService = Depends(get_import_service),
 ) -> ImportResult:
-    """Import issues from an uploaded CSV or XLSX file.
-
-    Accepts a multipart file upload, saves it to a temporary path, then
-    delegates to ImportService for parsing and Issue creation.
-
-    Args:
-        file: The uploaded spreadsheet file (CSV or XLSX).
-        column_map: JSON-encoded dict mapping source column headers to
-            canonical field names. Empty string means auto-detect.
-        sheet_name: Worksheet name to import (XLSX only). Empty string
-            means use the first sheet.
-        service: Injected ImportService.
-
-    Returns:
-        ImportResult with created_count, skipped_count, and warnings.
-
-    Raises:
-        HTTPException: 422 if column_map JSON is malformed.
-        HTTPException: 400 if the file format is unsupported.
-    """
-    # Parse optional column map
     col_map: dict[str, str] = {}
     if column_map.strip():
         try:
@@ -84,7 +52,6 @@ async def import_file(
                 detail=f"column_map is not valid JSON: {exc}",
             )
 
-    # Write upload to a temp file (preserving the original extension)
     original_filename = file.filename or "upload"
     suffix = Path(original_filename).suffix or ".tmp"
 

@@ -1,6 +1,7 @@
-"""SQLAlchemy 2.0 ORM models for Issue Log Workbench."""
+"""SQLAlchemy 2.0 ORM models for Issue Log Workbench — EAV schema."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -11,54 +12,76 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    func,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def _utcnow() -> datetime:
-    """Return the current UTC-aware datetime."""
     return datetime.now(timezone.utc)
+
+
+# Column name patterns that auto-infer markdown or image type.
+_MARKDOWN_WORDS = {"note", "notes", "description", "desc", "detail", "details",
+                   "comment", "comments", "markdown", "body", "content", "text",
+                   "readme", "summary", "narrative"}
+_IMAGE_WORDS = {"screenshot", "image", "photo", "picture", "img", "thumbnail",
+                "icon", "attachment", "graphic"}
+
+
+def _infer_col_type(name: str) -> str:
+    words = set(re.split(r"[\s_/\-]+", name.lower().strip()))
+    if words & _IMAGE_WORDS:
+        return "image"
+    if words & _MARKDOWN_WORDS:
+        return "markdown"
+    return "text"
 
 
 class Base(DeclarativeBase):
     """Declarative base for all ORM models."""
 
 
-class Issue(Base):
-    """ORM model representing a single normalised issue.
+class Column(Base):
+    """Registry of every column name ever imported.
 
     Attributes:
-        id: Auto-increment primary key.
-        title: Short summary of the issue.
-        category: Functional area or module the issue belongs to.
-        status: Current lifecycle status (see IssueStatus enum).
-        priority: Urgency/importance rating (see Priority enum).
-        issue_type: Classification of the issue (see IssueType enum).
-        description: Detailed description of the issue.
-        example: Concrete example or reproduction steps.
-        comment: Additional commentary from the reviewer.
-        markdown_notes: Extended notes in Markdown format.
+        id: Primary key.
+        name: Exact column header string (unique).
+        col_type: Rendering hint — 'text', 'markdown', or 'image'.
+        display_order: Position in the list/detail views.
+    """
+
+    __tablename__ = "columns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(500), nullable=False, unique=True)
+    col_type: Mapped[str] = mapped_column(String(20), nullable=False, default="text")
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    issue_values: Mapped[list["IssueValue"]] = relationship(
+        "IssueValue", back_populates="column", cascade="all, delete-orphan"
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<Column id={self.id} name={self.name!r} type={self.col_type!r}>"
+
+
+class Issue(Base):
+    """A single issue row. All user-facing fields live in IssueValue.
+
+    Attributes:
+        id: Primary key.
         source_file: Original import filename.
-        source_sheet: Worksheet name inside the source file (XLSX only).
+        source_sheet: Worksheet name (XLSX imports).
         source_row: 1-based row index in the source file.
-        created_at: UTC timestamp when the record was created.
-        updated_at: UTC timestamp of the most recent update.
-        resolved_at: UTC timestamp when the issue was resolved (nullable).
+        created_at: UTC creation timestamp.
+        updated_at: UTC last-modified timestamp.
     """
 
     __tablename__ = "issues"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(500), nullable=False, default="")
-    category: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
-    status: Mapped[str] = mapped_column(String(50), nullable=False, default="imported")
-    priority: Mapped[str] = mapped_column(String(50), nullable=False, default="unknown")
-    issue_type: Mapped[str] = mapped_column(String(50), nullable=False, default="other")
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    example: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    markdown_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     source_file: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     source_sheet: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     source_row: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
@@ -68,9 +91,13 @@ class Issue(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
     )
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # Relationships
+    # EAV values
+    issue_values: Mapped[list["IssueValue"]] = relationship(
+        "IssueValue", back_populates="issue", cascade="all, delete-orphan"
+    )
+
+    # Child entities (unchanged)
     source_record: Mapped[Optional["SourceRecord"]] = relationship(
         "SourceRecord", back_populates="issue", cascade="all, delete-orphan", uselist=False
     )
@@ -87,21 +114,46 @@ class Issue(Base):
         "ActionItem", back_populates="issue", cascade="all, delete-orphan"
     )
 
+    @property
+    def values(self) -> dict[str, str]:
+        """Return {column_name: value} for all stored values."""
+        return {iv.column.name: (iv.value or "") for iv in self.issue_values}
+
     def __repr__(self) -> str:  # pragma: no cover
-        return f"<Issue id={self.id} title={self.title!r} status={self.status!r}>"
+        return f"<Issue id={self.id}>"
+
+
+class IssueValue(Base):
+    """One cell: the value of a single Column for a single Issue.
+
+    Attributes:
+        id: Primary key.
+        issue_id: FK to parent Issue.
+        column_id: FK to the Column registry entry.
+        value: The cell text (may be markdown or an image path).
+    """
+
+    __tablename__ = "issue_values"
+    __table_args__ = (UniqueConstraint("issue_id", "column_id", name="uq_issue_column"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    issue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("issues.id", ondelete="CASCADE"), nullable=False
+    )
+    column_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("columns.id", ondelete="CASCADE"), nullable=False
+    )
+    value: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    issue: Mapped["Issue"] = relationship("Issue", back_populates="issue_values")
+    column: Mapped["Column"] = relationship("Column", back_populates="issue_values", lazy="joined")
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<IssueValue issue={self.issue_id} col={self.column_id} val={self.value!r:.30}>"
 
 
 class SourceRecord(Base):
-    """ORM model storing the raw import metadata for an issue.
-
-    Attributes:
-        id: Auto-increment primary key.
-        issue_id: FK to the parent Issue.
-        source_file: Path / name of the original import file.
-        source_sheet: Worksheet name (XLSX) or None for CSV.
-        source_row: 1-based row number in the source file.
-        raw_values_json: JSON-serialised dict of the original row values.
-    """
+    """Raw import metadata for an issue (audit trail)."""
 
     __tablename__ = "source_records"
 
@@ -117,20 +169,10 @@ class SourceRecord(Base):
     issue: Mapped["Issue"] = relationship("Issue", back_populates="source_record")
 
     def __repr__(self) -> str:  # pragma: no cover
-        return f"<SourceRecord id={self.id} issue_id={self.issue_id} row={self.source_row}>"
+        return f"<SourceRecord id={self.id} issue_id={self.issue_id}>"
 
 
 class Link(Base):
-    """ORM model for a URL or reference link attached to an issue.
-
-    Attributes:
-        id: Auto-increment primary key.
-        issue_id: FK to the parent Issue.
-        url: The URL or identifier being linked.
-        label: Human-readable label for the link.
-        link_type: Relationship type (see LinkType enum).
-    """
-
     __tablename__ = "links"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -143,23 +185,8 @@ class Link(Base):
 
     issue: Mapped["Issue"] = relationship("Issue", back_populates="links")
 
-    def __repr__(self) -> str:  # pragma: no cover
-        return f"<Link id={self.id} issue_id={self.issue_id} url={self.url!r}>"
-
 
 class Attachment(Base):
-    """ORM model for a file attachment linked to an issue.
-
-    Attributes:
-        id: Auto-increment primary key.
-        issue_id: FK to the parent Issue.
-        filename: Original client-provided filename.
-        storage_path: Relative path within the attachments directory.
-        mime_type: Detected MIME type of the file.
-        caption: Optional user-provided caption.
-        created_at: UTC timestamp when the attachment was uploaded.
-    """
-
     __tablename__ = "attachments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -176,21 +203,8 @@ class Attachment(Base):
 
     issue: Mapped["Issue"] = relationship("Issue", back_populates="attachments")
 
-    def __repr__(self) -> str:  # pragma: no cover
-        return f"<Attachment id={self.id} filename={self.filename!r}>"
-
 
 class Decision(Base):
-    """ORM model for a decision record associated with an issue.
-
-    Attributes:
-        id: Auto-increment primary key.
-        issue_id: FK to the parent Issue.
-        decision: The decision that was made.
-        rationale: Reasoning or context behind the decision.
-        decided_at: UTC timestamp when the decision was recorded.
-    """
-
     __tablename__ = "decisions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -205,22 +219,8 @@ class Decision(Base):
 
     issue: Mapped["Issue"] = relationship("Issue", back_populates="decisions")
 
-    def __repr__(self) -> str:  # pragma: no cover
-        return f"<Decision id={self.id} issue_id={self.issue_id}>"
-
 
 class ActionItem(Base):
-    """ORM model for a next-action item linked to an issue.
-
-    Attributes:
-        id: Auto-increment primary key.
-        issue_id: FK to the parent Issue.
-        title: Short description of the action to be taken.
-        owner: Person or team responsible for this action.
-        status: Current status of the action (see ActionStatus enum).
-        due_date: Optional target completion date.
-    """
-
     __tablename__ = "action_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -233,6 +233,3 @@ class ActionItem(Base):
     due_date: Mapped[Optional[datetime]] = mapped_column(Date, nullable=True)
 
     issue: Mapped["Issue"] = relationship("Issue", back_populates="action_items")
-
-    def __repr__(self) -> str:  # pragma: no cover
-        return f"<ActionItem id={self.id} title={self.title!r} status={self.status!r}>"
