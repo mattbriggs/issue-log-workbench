@@ -1,17 +1,18 @@
 # Issue Log Workbench
 
-**Issue Log Workbench** is a local-first, single-user web application for managing issue logs. Import your spreadsheet data, normalise each row into a structured Issue object, and work through your issues with list/dashboard views, a detailed edit form, and flexible export options.
+**Issue Log Workbench** is a local-first, single-user web application for managing issue logs. Import your spreadsheet data — any column layout, no predefined fields — and work through your issues with list/dashboard views, a detailed edit form, and flexible export options.
 
 ## Key Features
 
 | Feature | Description |
 |---|---|
-| Import | Load CSV or XLSX files; auto-detect or manually map columns to Issue fields |
-| List view | Sortable, filterable table with badge indicators for notes, attachments, and actions |
-| Detail form | Edit all fields, add Markdown notes, manage links, decisions, next actions, and file attachments |
-| Dashboard | Summary statistics by status, category, and type; recently updated issues feed |
-| Export | Download as CSV, XLSX, or Markdown report |
-| Lifecycle | Enforce valid status transitions: Imported → Triaged → In Review → Resolved → Closed |
+| Import | Load CSV or XLSX files; multi-sheet workbooks show an automatic sheet selector; columns are created dynamically from spreadsheet headers |
+| Dynamic schema | Column names and types are registered from the spreadsheet on import; re-importing adds new columns while preserving existing data |
+| List view | Sortable, filterable table with all registered columns as headers |
+| Detail form | Edit all dynamic fields (text, Markdown preview, or image URL depending on column type), plus links, decisions, next actions, and file attachments |
+| Dashboard | Summary statistics by Status and Category (if those columns exist); recently updated issues feed |
+| Export | Download as CSV, XLSX, or Markdown report via a native dropdown on the list page |
+| Clear All | Delete the entire issue set in one step (with confirmation) — useful when rotating to a new batch |
 
 ## Quick Navigation
 
@@ -25,6 +26,7 @@
 ## Design Philosophy
 
 - **Local-first**: all data lives in a SQLite database on your own machine; no cloud account needed
+- **Dynamic schema**: no fixed columns — every spreadsheet header becomes a registered column
 - **Single-user**: designed for one analyst working through a batch of issues
 - **Minimal dependencies**: runs with a simple `pip install` and a single CLI command
 - **Hackable**: clean layered architecture (Domain → Services → API → Web) makes it easy to extend

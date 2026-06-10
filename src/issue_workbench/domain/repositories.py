@@ -1,4 +1,4 @@
-"""Abstract repository interfaces for Issue Log Workbench."""
+"""Abstract repository interfaces for Issue Log Workbench — EAV schema."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -7,8 +7,10 @@ from typing import Generic, TypeVar
 from issue_workbench.domain.models import (
     ActionItem,
     Attachment,
+    Column,
     Decision,
     Issue,
+    IssueValue,
     Link,
     SourceRecord,
 )
@@ -18,153 +20,75 @@ T = TypeVar("T")
 
 
 class AbstractRepository(ABC, Generic[T]):
-    """Generic repository interface defining standard CRUD operations.
-
-    Type Args:
-        T: The entity type managed by this repository.
-    """
+    @abstractmethod
+    def get_by_id(self, id: int) -> T | None: ...
 
     @abstractmethod
-    def get_by_id(self, id: int) -> T | None:
-        """Retrieve a single entity by its primary key.
-
-        Args:
-            id: The primary key to look up.
-
-        Returns:
-            The entity if found, otherwise None.
-        """
+    def list_all(self) -> list[T]: ...
 
     @abstractmethod
-    def list_all(self) -> list[T]:
-        """Return all entities managed by this repository.
-
-        Returns:
-            A list of all entities (may be empty).
-        """
+    def save(self, entity: T) -> T: ...
 
     @abstractmethod
-    def save(self, entity: T) -> T:
-        """Persist a new or modified entity.
+    def delete(self, id: int) -> bool: ...
 
-        Args:
-            entity: The entity to create or update.
 
-        Returns:
-            The persisted entity, refreshed from the database.
-        """
+class AbstractColumnRepository(AbstractRepository[Column]):
+    """Repository for the Column registry."""
 
     @abstractmethod
-    def delete(self, id: int) -> bool:
-        """Remove an entity by primary key.
+    def get_by_name(self, name: str) -> Column | None:
+        """Return the Column with this exact name, or None."""
 
-        Args:
-            id: The primary key of the entity to remove.
+    @abstractmethod
+    def get_or_create(self, name: str) -> Column:
+        """Return existing Column or create a new one, auto-detecting col_type."""
 
-        Returns:
-            True if the entity was found and deleted, False otherwise.
-        """
+    @abstractmethod
+    def list_ordered(self) -> list[Column]:
+        """Return all Columns ordered by display_order, then id."""
+
+    @abstractmethod
+    def update_type(self, id: int, col_type: str) -> Column | None:
+        """Change the rendering type of a column."""
 
 
 class AbstractIssueRepository(AbstractRepository[Issue]):
-    """Repository interface for Issue entities with filtering and search.
-
-    Extends AbstractRepository with issue-specific query operations.
-    """
+    """Repository for Issue entities with EAV value management."""
 
     @abstractmethod
     def list_filtered(self, params: IssueListParams) -> tuple[list[Issue], int]:
-        """Return a filtered, sorted, paginated list of issues and total count.
-
-        Args:
-            params: Filter, sort, and pagination parameters.
-
-        Returns:
-            A tuple of (page_items, total_count).
-        """
+        """Return filtered, sorted, paginated issues and total count."""
 
     @abstractmethod
-    def search(self, query: str) -> list[Issue]:
-        """Full-text search across issue title, description, and comment.
+    def set_value(self, issue: Issue, column: Column, value: str) -> None:
+        """Upsert one IssueValue cell (issue × column → value)."""
 
-        Args:
-            query: The search string to match.
-
-        Returns:
-            Issues that contain the query string in any searchable field.
-        """
+    @abstractmethod
+    def delete_all(self) -> int:
+        """Delete every Issue (cascades to IssueValues and child records)."""
 
 
 class AbstractLinkRepository(AbstractRepository[Link]):
-    """Repository interface for Link entities."""
-
     @abstractmethod
-    def list_for_issue(self, issue_id: int) -> list[Link]:
-        """Return all links attached to the given issue.
-
-        Args:
-            issue_id: The parent issue identifier.
-
-        Returns:
-            List of Link records for the issue.
-        """
+    def list_for_issue(self, issue_id: int) -> list[Link]: ...
 
 
 class AbstractAttachmentRepository(AbstractRepository[Attachment]):
-    """Repository interface for Attachment entities."""
-
     @abstractmethod
-    def list_for_issue(self, issue_id: int) -> list[Attachment]:
-        """Return all attachments for the given issue.
-
-        Args:
-            issue_id: The parent issue identifier.
-
-        Returns:
-            List of Attachment records for the issue.
-        """
+    def list_for_issue(self, issue_id: int) -> list[Attachment]: ...
 
 
 class AbstractDecisionRepository(AbstractRepository[Decision]):
-    """Repository interface for Decision entities."""
-
     @abstractmethod
-    def list_for_issue(self, issue_id: int) -> list[Decision]:
-        """Return all decisions for the given issue.
-
-        Args:
-            issue_id: The parent issue identifier.
-
-        Returns:
-            List of Decision records for the issue.
-        """
+    def list_for_issue(self, issue_id: int) -> list[Decision]: ...
 
 
 class AbstractActionItemRepository(AbstractRepository[ActionItem]):
-    """Repository interface for ActionItem entities."""
-
     @abstractmethod
-    def list_for_issue(self, issue_id: int) -> list[ActionItem]:
-        """Return all action items for the given issue.
-
-        Args:
-            issue_id: The parent issue identifier.
-
-        Returns:
-            List of ActionItem records for the issue.
-        """
+    def list_for_issue(self, issue_id: int) -> list[ActionItem]: ...
 
 
 class AbstractSourceRecordRepository(AbstractRepository[SourceRecord]):
-    """Repository interface for SourceRecord entities."""
-
     @abstractmethod
-    def get_by_issue_id(self, issue_id: int) -> SourceRecord | None:
-        """Return the source record for the given issue.
-
-        Args:
-            issue_id: The parent issue identifier.
-
-        Returns:
-            The SourceRecord if it exists, otherwise None.
-        """
+    def get_by_issue_id(self, issue_id: int) -> SourceRecord | None: ...

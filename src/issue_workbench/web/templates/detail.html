@@ -1,117 +1,77 @@
 {% extends "base.html" %}
 
-{% block title %}#{{ issue.id }} {{ issue.title }} &mdash; Issue Log Workbench{% endblock %}
+{% set first_val = issue.values.values() | list | first if issue.values else '' %}
+{% block title %}#{{ issue.id }} {{ first_val | truncate(60) }} &mdash; Issue Log Workbench{% endblock %}
 
 {% block content %}
 <div class="detail-header">
   <div>
     <a href="/" class="back-link">&larr; Back to list</a>
-    <h1>#{{ issue.id }} <span id="issue-title-display">{{ issue.title }}</span></h1>
-    <span class="badge status-{{ issue.status }}">{{ issue.status.replace('_', ' ').title() }}</span>
-    <span class="badge priority-{{ issue.priority }}">{{ issue.priority.title() }}</span>
-    <span class="badge type-badge">{{ issue.issue_type.replace('_', ' ').title() }}</span>
+    <h1>#{{ issue.id }}{% if first_val %} <span id="issue-title-display">{{ first_val | truncate(80) }}</span>{% endif %}</h1>
   </div>
   <div class="detail-actions">
     <button
       type="button"
-      onclick="document.getElementById('issue-form').dispatchEvent(new Event('submit', {bubbles:true}))"
+      onclick="submitIssueForm()"
       class="primary"
     >Save</button>
     <button type="button" onclick="window.location.reload()" class="outline secondary">Revert</button>
-    <a href="/issues/{{ issue.id }}" class="outline secondary" role="button">Delete</a>
+    <button
+      type="button"
+      hx-delete="/api/issues/{{ issue.id }}"
+      hx-confirm="Delete this issue? This cannot be undone."
+      hx-on::after-request="window.location.href='/'"
+      class="outline btn-danger"
+    >Delete</button>
   </div>
 </div>
 
 <div class="detail-layout">
-  <!-- Left column: main fields -->
+  <!-- Left column: dynamic field form -->
   <div class="detail-main">
-    <form
-      id="issue-form"
-      hx-put="/api/issues/{{ issue.id }}"
-      hx-target="#save-result"
-      hx-swap="innerHTML"
-    >
-      <div class="grid">
+    <form id="issue-form" hx-put="/api/issues/{{ issue.id }}" hx-target="#save-result" hx-swap="innerHTML" hx-ext="json-enc">
+      {% if columns %}
+      {% for col in columns %}
+      {% set val = issue.values.get(col.name, '') %}
+      <div class="field-block">
         <label>
-          Title
-          <input type="text" name="title" value="{{ issue.title }}" required />
-        </label>
-        <label>
-          Category
-          <input type="text" name="category" value="{{ issue.category or '' }}" />
-        </label>
-      </div>
-
-      <div class="grid">
-        <label>
-          Status
-          <select name="status">
-            {% for s in statuses %}
-            <option value="{{ s.value }}" {% if issue.status == s.value %}selected{% endif %}>
-              {{ s.value.replace('_', ' ').title() }}
-            </option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Priority
-          <select name="priority">
-            {% for p in priorities %}
-            <option value="{{ p.value }}" {% if issue.priority == p.value %}selected{% endif %}>
-              {{ p.value.title() }}
-            </option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Type
-          <select name="issue_type">
-            {% for t in issue_types %}
-            <option value="{{ t.value }}" {% if issue.issue_type == t.value %}selected{% endif %}>
-              {{ t.value.replace('_', ' ').title() }}
-            </option>
-            {% endfor %}
-          </select>
+          <span class="field-label">{{ col.name }}</span>
+          {% if col.col_type == 'image' %}
+          <div class="image-cell">
+            {% if val %}
+            <p class="muted">{{ val }}</p>
+            {% else %}
+            <p class="muted">No image. Upload via Attachments.</p>
+            {% endif %}
+          </div>
+          {% elif col.col_type == 'markdown' %}
+          <div class="markdown-field" data-field-id="md-{{ loop.index }}">
+            <div class="notes-toolbar">
+              <button type="button" onclick="toggleFieldPreview('md-{{ loop.index }}')" class="outline secondary small">Preview</button>
+            </div>
+            <textarea
+              name="{{ col.name }}"
+              rows="5"
+              class="markdown-input"
+              id="md-{{ loop.index }}-input"
+            >{{ val }}</textarea>
+            <div id="md-{{ loop.index }}-preview" class="notes-preview hidden"></div>
+          </div>
+          {% else %}
+          {% if val | length > 100 %}
+          <textarea name="{{ col.name }}" rows="3">{{ val }}</textarea>
+          {% else %}
+          <input type="text" name="{{ col.name }}" value="{{ val }}" />
+          {% endif %}
+          {% endif %}
         </label>
       </div>
-
-      <label>
-        Description
-        <textarea name="description" rows="4">{{ issue.description or '' }}</textarea>
-      </label>
-
-      <label>
-        Example
-        <textarea name="example" rows="3">{{ issue.example or '' }}</textarea>
-      </label>
-
-      <label>
-        Comment
-        <textarea name="comment" rows="3">{{ issue.comment or '' }}</textarea>
-      </label>
-
+      {% endfor %}
+      {% else %}
+      <p class="muted">No columns registered yet. <a href="/import">Import a spreadsheet</a> to create columns.</p>
+      {% endif %}
       <div id="save-result"></div>
     </form>
-
-    <!-- Status transitions -->
-    <section class="transitions-section">
-      <h3>Transition Status</h3>
-      <div class="transition-buttons">
-        {% for target_status, label in transitions %}
-        <button
-          hx-post="/api/issues/{{ issue.id }}/transition"
-          hx-vals='{"status": "{{ target_status }}"}'
-          hx-target="#transition-result"
-          hx-swap="innerHTML"
-          class="outline"
-        >{{ label }}</button>
-        {% endfor %}
-        {% if not transitions %}
-        <p class="muted">No transitions available from current status.</p>
-        {% endif %}
-      </div>
-      <div id="transition-result"></div>
-    </section>
   </div>
 
   <!-- Right column: metadata and child records -->
@@ -131,30 +91,9 @@
         {% endif %}
         <dt>Created</dt><dd>{{ issue.created_at.strftime('%Y-%m-%d %H:%M') if issue.created_at else '' }}</dd>
         <dt>Updated</dt><dd>{{ issue.updated_at.strftime('%Y-%m-%d %H:%M') if issue.updated_at else '' }}</dd>
-        {% if issue.resolved_at %}
-        <dt>Resolved</dt><dd>{{ issue.resolved_at.strftime('%Y-%m-%d %H:%M') }}</dd>
-        {% endif %}
       </dl>
     </details>
     {% endif %}
-
-    <!-- Markdown Notes -->
-    <details open>
-      <summary><strong>Notes</strong></summary>
-      <div class="notes-section">
-        <div class="notes-toolbar">
-          <button type="button" onclick="togglePreview()" class="outline secondary small" id="preview-toggle">Preview</button>
-        </div>
-        <textarea
-          id="markdown-notes"
-          name="markdown_notes"
-          rows="8"
-          placeholder="Add Markdown notes here..."
-          form="issue-form"
-        >{{ issue.markdown_notes or '' }}</textarea>
-        <div id="notes-preview" class="notes-preview hidden"></div>
-      </div>
-    </details>
 
     <!-- Links -->
     <details>
@@ -162,9 +101,7 @@
       <ul id="links-list" class="links-list">
         {% for link in issue.links %}
         <li>
-          <a href="{{ link.url }}" target="_blank" rel="noopener">
-            {{ link.label or link.url }}
-          </a>
+          <a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.label or link.url }}</a>
           <span class="badge link-type">{{ link.link_type }}</span>
           <button
             hx-delete="/api/issues/{{ issue.id }}/links/{{ link.id }}"
@@ -178,12 +115,7 @@
         <li class="muted">No links yet.</li>
         {% endfor %}
       </ul>
-      <form
-        hx-post="/api/issues/{{ issue.id }}/links"
-        hx-target="#links-list"
-        hx-swap="outerHTML"
-        class="inline-form"
-      >
+      <form hx-post="/api/issues/{{ issue.id }}/links" hx-target="#links-list" hx-swap="outerHTML" hx-ext="json-enc" class="inline-form">
         <div class="grid">
           <input type="url" name="url" placeholder="https://..." required />
           <input type="text" name="label" placeholder="Label (optional)" />
@@ -208,9 +140,7 @@
         <li>
           <strong>{{ decision.decided_at.strftime('%Y-%m-%d') if decision.decided_at else '' }}</strong>:
           {{ decision.decision }}
-          {% if decision.rationale %}
-          <p class="rationale muted"><em>Rationale: {{ decision.rationale }}</em></p>
-          {% endif %}
+          {% if decision.rationale %}<p class="rationale muted"><em>Rationale: {{ decision.rationale }}</em></p>{% endif %}
           <button
             hx-delete="/api/issues/{{ issue.id }}/decisions/{{ decision.id }}"
             hx-target="#decisions-list"
@@ -223,18 +153,11 @@
         <li class="muted">No decisions recorded.</li>
         {% endfor %}
       </ul>
-      <form
-        hx-post="/api/issues/{{ issue.id }}/decisions"
-        hx-target="#decisions-list"
-        hx-swap="outerHTML"
-        class="inline-form"
-      >
-        <label>
-          Decision
+      <form hx-post="/api/issues/{{ issue.id }}/decisions" hx-target="#decisions-list" hx-swap="outerHTML" hx-ext="json-enc" class="inline-form">
+        <label>Decision
           <textarea name="decision" rows="2" placeholder="What was decided?" required></textarea>
         </label>
-        <label>
-          Rationale
+        <label>Rationale
           <textarea name="rationale" rows="2" placeholder="Why? (optional)"></textarea>
         </label>
         <button type="submit" class="small">Add Decision</button>
@@ -246,25 +169,15 @@
       <summary><strong>Next Actions ({{ issue.action_items | length }})</strong></summary>
       <ul id="actions-list" class="actions-list">
         {% for action in issue.action_items %}
-        <li class="action-item status-{{ action.status }}">
+        <li class="action-item">
           <div class="action-header">
             <span class="badge action-status-{{ action.status }}">{{ action.status.replace('_', ' ').title() }}</span>
             <strong>{{ action.title }}</strong>
-            {% if action.owner %}
-            <span class="muted">[{{ action.owner }}]</span>
-            {% endif %}
-            {% if action.due_date %}
-            <span class="muted">due {{ action.due_date }}</span>
-            {% endif %}
+            {% if action.owner %}<span class="muted">[{{ action.owner }}]</span>{% endif %}
+            {% if action.due_date %}<span class="muted">due {{ action.due_date }}</span>{% endif %}
           </div>
           <div class="action-controls">
-            <select
-              hx-put="/api/issues/{{ issue.id }}/actions/{{ action.id }}"
-              hx-vals='{"status": SELECTED_VALUE}'
-              hx-target="#actions-list"
-              hx-swap="outerHTML"
-              onchange="htmx.ajax('PUT', '/api/issues/{{ issue.id }}/actions/{{ action.id }}', {target: '#actions-list', swap: 'outerHTML', values: {status: this.value}})"
-            >
+            <select onchange="htmx.ajax('PUT', '/api/issues/{{ issue.id }}/actions/{{ action.id }}', {target: '#actions-list', swap: 'outerHTML', values: {status: this.value}})">
               <option value="open" {% if action.status == 'open' %}selected{% endif %}>Open</option>
               <option value="in_progress" {% if action.status == 'in_progress' %}selected{% endif %}>In Progress</option>
               <option value="done" {% if action.status == 'done' %}selected{% endif %}>Done</option>
@@ -283,16 +196,11 @@
         <li class="muted">No next actions defined.</li>
         {% endfor %}
       </ul>
-      <form
-        hx-post="/api/issues/{{ issue.id }}/actions"
-        hx-target="#actions-list"
-        hx-swap="outerHTML"
-        class="inline-form"
-      >
+      <form hx-post="/api/issues/{{ issue.id }}/actions" hx-target="#actions-list" hx-swap="outerHTML" hx-ext="json-enc" class="inline-form">
         <div class="grid">
           <input type="text" name="title" placeholder="Action title" required />
           <input type="text" name="owner" placeholder="Owner (optional)" />
-          <input type="date" name="due_date" placeholder="Due date (optional)" />
+          <input type="date" name="due_date" />
         </div>
         <button type="submit" class="small">Add Action</button>
       </form>
@@ -305,13 +213,8 @@
         {% for att in issue.attachments %}
         <li>
           <span class="att-icon">&#128206;</span>
-          <a href="/api/issues/{{ issue.id }}/attachments/{{ att.id }}" target="_blank">
-            {{ att.filename }}
-          </a>
-          {% if att.caption %}
-          <span class="muted">— {{ att.caption }}</span>
-          {% endif %}
-          <span class="muted small">{{ att.mime_type or '' }}</span>
+          <a href="/api/issues/{{ issue.id }}/attachments/{{ att.id }}" target="_blank">{{ att.filename }}</a>
+          {% if att.caption %}<span class="muted">— {{ att.caption }}</span>{% endif %}
           <button
             hx-delete="/api/issues/{{ issue.id }}/attachments/{{ att.id }}"
             hx-target="#attachments-list"
@@ -324,19 +227,42 @@
         <li class="muted">No attachments.</li>
         {% endfor %}
       </ul>
-      <form
-        hx-post="/api/issues/{{ issue.id }}/attachments/"
-        hx-target="#attachments-list"
-        hx-swap="outerHTML"
-        hx-encoding="multipart/form-data"
-        class="inline-form"
-      >
+      <form hx-post="/api/issues/{{ issue.id }}/attachments/" hx-target="#attachments-list" hx-swap="outerHTML" hx-encoding="multipart/form-data" class="inline-form">
         <input type="file" name="file" required />
         <input type="text" name="caption" placeholder="Caption (optional)" />
         <button type="submit" class="small">Upload</button>
       </form>
     </details>
 
-  </div><!-- /.detail-sidebar -->
-</div><!-- /.detail-layout -->
+  </div>
+</div>
+
+<script>
+function submitIssueForm() {
+  document.getElementById('issue-form').dispatchEvent(new Event('submit', {bubbles: true}));
+}
+
+function toggleFieldPreview(fieldId) {
+  var input = document.getElementById(fieldId + '-input');
+  var preview = document.getElementById(fieldId + '-preview');
+  var btn = input.parentElement.querySelector('button');
+  if (!input || !preview) return;
+  if (preview.classList.contains('hidden')) {
+    var md = input.value;
+    // Very simple markdown: paragraphs and line breaks only.
+    // For full markdown, a library would be needed.
+    preview.innerHTML = md.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+    preview.classList.remove('hidden');
+    input.classList.add('hidden');
+    if (btn) btn.textContent = 'Edit';
+  } else {
+    preview.classList.add('hidden');
+    input.classList.remove('hidden');
+    if (btn) btn.textContent = 'Preview';
+  }
+}
+</script>
 {% endblock %}

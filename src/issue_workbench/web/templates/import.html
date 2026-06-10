@@ -32,15 +32,17 @@
         />
       </label>
 
-      <label>
-        Sheet Name (XLSX only)
-        <input
-          type="text"
-          name="sheet_name"
-          id="sheet-name"
-          placeholder="Leave blank for first sheet"
-        />
-      </label>
+      <div id="sheet-selector">
+        <label>
+          Sheet Name (XLSX only)
+          <input
+            type="text"
+            name="sheet_name"
+            id="sheet-name"
+            placeholder="Leave blank for first sheet"
+          />
+        </label>
+      </div>
     </div>
 
     <!-- Column mapping (shown after file is chosen) -->
@@ -71,7 +73,7 @@
       <tr><th>Canonical Field</th><th>Auto-detected Aliases</th></tr>
     </thead>
     <tbody>
-      <tr><td>title</td><td>name, issue, subject</td></tr>
+      <tr><td>title</td><td>name, issue, subject, issue/requirement, requirement, issue title, summary</td></tr>
       <tr><td>category</td><td>category</td></tr>
       <tr><td>issue_type</td><td>type, issue type, issuetype</td></tr>
       <tr><td>status</td><td>status, state</td></tr>
