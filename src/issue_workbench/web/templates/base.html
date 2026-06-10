@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Issue Log Workbench{% endblock %}</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
+  />
+  <link rel="stylesheet" href="/static/app.css" />
+  <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="container-fluid">
+    <nav>
+      <ul>
+        <li><strong><a href="/" class="no-underline">&#128218; Issue Log Workbench</a></strong></li>
+      </ul>
+      <ul>
+        <li><a href="/">List</a></li>
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/import">Import</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+    <div id="flash-messages">
+      {% for category, message in messages %}
+      <div
+        class="flash-message flash-{{ category }}"
+        role="alert"
+        data-auto-dismiss="4000"
+      >
+        {{ message }}
+        <button
+          type="button"
+          class="flash-close"
+          aria-label="Close"
+          onclick="this.parentElement.remove()"
+        >&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container-fluid">
+    <small>Issue Log Workbench &mdash; local-first, single-user</small>
+  </footer>
+</body>
+</html>

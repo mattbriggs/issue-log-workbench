@@ -1,0 +1,43 @@
+site_name: Issue Log Workbench
+site_description: Local-first issue workflow workbench backed by SQLite
+site_author: Matt Briggs
+docs_dir: docs
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - toc.integrate
+    - search.suggest
+    - content.code.copy
+
+plugins:
+  - search
+  - mermaid2
+
+markdown_extensions:
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.tabbed:
+      alternate_style: true
+  - admonition
+  - toc:
+      permalink: true
+  - tables
+
+nav:
+  - Home: index.md
+  - Context: context.md
+  - Design: design.md
+  - User Guide:
+    - Quick Start: user-guide/quickstart.md
+    - Importing Data: user-guide/importing.md
+    - Exporting Data: user-guide/exporting.md
+  - API Reference:
+    - Overview: api/overview.md
+

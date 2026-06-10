@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Import &mdash; Issue Log Workbench{% endblock %}
+
+{% block content %}
+<h1>Import Issues</h1>
+
+<section class="import-section">
+  <p>
+    Upload a CSV or XLSX spreadsheet to import issues. Columns are mapped
+    automatically where possible, or you can specify the mapping below.
+  </p>
+
+  <form
+    id="import-form"
+    hx-post="/api/imports/"
+    hx-target="#import-result"
+    hx-swap="innerHTML"
+    hx-encoding="multipart/form-data"
+    hx-indicator="#import-spinner"
+  >
+    <div class="grid">
+      <label>
+        File (CSV or XLSX) *
+        <input
+          type="file"
+          name="file"
+          id="import-file"
+          accept=".csv,.xlsx,.xls"
+          required
+          onchange="handleFileChange(this)"
+        />
+      </label>
+
+      <label>
+        Sheet Name (XLSX only)
+        <input
+          type="text"
+          name="sheet_name"
+          id="sheet-name"
+          placeholder="Leave blank for first sheet"
+        />
+      </label>
+    </div>
+
+    <!-- Column mapping (shown after file is chosen) -->
+    <div id="column-mapping-section" class="hidden">
+      <h3>Column Mapping</h3>
+      <p class="muted">
+        Detected headers from your file. Map any unrecognised columns to the
+        correct field, or leave as &ldquo;Skip&rdquo; to ignore.
+      </p>
+      <div id="column-map-rows" class="column-map-grid"></div>
+      <input type="hidden" name="column_map" id="column-map-input" value="{}" />
+    </div>
+
+    <div class="import-actions">
+      <button type="submit">Import</button>
+      <span id="import-spinner" class="htmx-indicator">Importing&hellip;</span>
+    </div>
+  </form>
+
+  <div id="import-result" class="import-result"></div>
+</section>
+
+<section class="import-help">
+  <h2>Column Name Conventions</h2>
+  <p>The importer recognises these column header variants automatically:</p>
+  <table>
+    <thead>
+      <tr><th>Canonical Field</th><th>Auto-detected Aliases</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>title</td><td>name, issue, subject</td></tr>
+      <tr><td>category</td><td>category</td></tr>
+      <tr><td>issue_type</td><td>type, issue type, issuetype</td></tr>
+      <tr><td>status</td><td>status, state</td></tr>
+      <tr><td>priority</td><td>priority, severity</td></tr>
+      <tr><td>description</td><td>description, desc, detail</td></tr>
+      <tr><td>example</td><td>example</td></tr>
+      <tr><td>comment</td><td>comment, comments</td></tr>
+      <tr><td>markdown_notes</td><td>notes, note, markdown_notes</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

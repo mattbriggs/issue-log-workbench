@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard &mdash; Issue Log Workbench{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+
+<!-- Stat cards -->
+<div class="stat-card-grid">
+  <article class="stat-card">
+    <h2 class="stat-number">{{ summary.total }}</h2>
+    <p class="stat-label">Total Issues</p>
+  </article>
+
+  <article class="stat-card stat-card--open">
+    <h2 class="stat-number">{{ open_count }}</h2>
+    <p class="stat-label">Open (non-closed)</p>
+  </article>
+
+  <article class="stat-card stat-card--blocker">
+    <h2 class="stat-number">{{ summary.by_type.get('blocker', 0) }}</h2>
+    <p class="stat-label">Blockers</p>
+  </article>
+
+  <article class="stat-card stat-card--question">
+    <h2 class="stat-number">{{ summary.by_type.get('question', 0) }}</h2>
+    <p class="stat-label">Open Questions</p>
+  </article>
+</div>
+
+<!-- Breakdown tables -->
+<div class="dashboard-tables">
+  <section>
+    <h2>By Status</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Count</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for status_val, count in summary.by_status.items() | sort %}
+        <tr>
+          <td>
+            <span class="badge status-{{ status_val }}">{{ status_val.replace('_', ' ').title() }}</span>
+          </td>
+          <td>{{ count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="muted">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>By Category</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Count</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cat, count in summary.by_category.items() | sort %}
+        <tr>
+          <td>{{ cat }}</td>
+          <td>{{ count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="muted">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>By Type</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Count</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for type_val, count in summary.by_type.items() | sort %}
+        <tr>
+          <td>{{ type_val.replace('_', ' ').title() }}</td>
+          <td>{{ count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="muted">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<!-- Recently updated -->
+<section>
+  <h2>Recently Updated</h2>
+  {% if summary.recently_updated %}
+  <table class="issues-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Category</th>
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for issue in summary.recently_updated %}
+      <tr>
+        <td>{{ issue.id }}</td>
+        <td><a href="/issues/{{ issue.id }}">{{ issue.title }}</a></td>
+        <td>{{ issue.category or '' }}</td>
+        <td><span class="badge status-{{ issue.status }}">{{ issue.status.replace('_', ' ').title() }}</span></td>
+        <td><span class="badge priority-{{ issue.priority }}">{{ issue.priority.title() }}</span></td>
+        <td>{{ issue.updated_at.strftime('%Y-%m-%d %H:%M') if issue.updated_at else '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No issues yet. <a href="/import">Import a spreadsheet</a> to get started.</p>
+  {% endif %}
+</section>
+{% endblock %}
